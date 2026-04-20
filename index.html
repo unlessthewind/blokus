@@ -1,0 +1,1295 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Blokus 角斗士棋</title>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+            min-height: 100vh;
+            color: #fff;
+        }
+        
+        /* 房间界面 */
+        #lobby {
+            max-width: 500px;
+            margin: 50px auto;
+            padding: 30px;
+            background: rgba(255,255,255,0.1);
+            border-radius: 20px;
+            backdrop-filter: blur(10px);
+        }
+        
+        #lobby h1 {
+            text-align: center;
+            margin-bottom: 30px;
+            font-size: 2em;
+        }
+        
+        .btn {
+            display: block;
+            width: 100%;
+            padding: 15px;
+            margin: 10px 0;
+            font-size: 18px;
+            font-weight: bold;
+            border: none;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+        
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 20px rgba(102,126,234,0.4);
+        }
+        
+        .btn-secondary {
+            background: rgba(255,255,255,0.2);
+            color: white;
+        }
+        
+        .invite-link {
+            background: rgba(255,255,255,0.1);
+            padding: 15px;
+            border-radius: 10px;
+            margin: 20px 0;
+            word-break: break-all;
+            font-size: 14px;
+        }
+        
+        .player-list {
+            margin: 20px 0;
+        }
+        
+        .player-item {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 10px 15px;
+            margin: 5px 0;
+            background: rgba(255,255,255,0.1);
+            border-radius: 8px;
+        }
+        
+        .player-color {
+            width: 20px;
+            height: 20px;
+            border-radius: 4px;
+            margin-right: 10px;
+        }
+        
+        .player-badge {
+            font-size: 12px;
+            padding: 3px 8px;
+            border-radius: 4px;
+            background: rgba(255,255,255,0.2);
+        }
+        
+        .player-badge.ai {
+            background: rgba(255,193,7,0.3);
+            color: #ffc107;
+        }
+        
+        /* 游戏界面 */
+        #game {
+            display: none;
+            padding: 20px;
+        }
+        
+        .game-header {
+            text-align: center;
+            margin-bottom: 20px;
+        }
+        
+        .current-turn {
+            font-size: 1.5em;
+            margin: 10px 0;
+        }
+        
+        .game-container {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 20px;
+            justify-content: center;
+        }
+        
+        .board-container {
+            flex-shrink: 0;
+        }
+        
+        #board {
+            display: grid;
+            grid-template-columns: repeat(20, 1fr);
+            gap: 1px;
+            background: rgba(255,255,255,0.1);
+            padding: 5px;
+            border-radius: 10px;
+            width: min(90vw, 500px);
+            aspect-ratio: 1;
+        }
+        
+        .cell {
+            aspect-ratio: 1;
+            background: rgba(255,255,255,0.05);
+            border-radius: 2px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        
+        .cell:hover {
+            background: rgba(255,255,255,0.15);
+        }
+        
+        .cell.blue { background: #2196F3; }
+        .cell.yellow { background: #FFEB3B; }
+        .cell.red { background: #F44336; }
+        .cell.green { background: #4CAF50; }
+        .cell.preview { opacity: 0.5; }
+        .cell.invalid { background: rgba(244,67,54,0.3) !important; }
+        
+        .pieces-panel {
+            max-width: 400px;
+            flex: 1;
+        }
+        
+        .pieces-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+        }
+        
+        .piece-controls {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 15px;
+        }
+        
+        .piece-controls button {
+            padding: 8px 16px;
+            font-size: 16px;
+            background: rgba(255,255,255,0.2);
+            border: none;
+            border-radius: 8px;
+            color: white;
+            cursor: pointer;
+        }
+        
+        .piece-controls button:hover {
+            background: rgba(255,255,255,0.3);
+        }
+        
+        #pieces-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(60px, 1fr));
+            gap: 10px;
+        }
+        
+        .piece-item {
+            padding: 8px;
+            background: rgba(255,255,255,0.1);
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        
+        .piece-item:hover {
+            background: rgba(255,255,255,0.2);
+        }
+        
+        .piece-item.selected {
+            background: rgba(102,126,234,0.5);
+            box-shadow: 0 0 10px rgba(102,126,234,0.5);
+        }
+        
+        .piece-item.used {
+            opacity: 0.3;
+            pointer-events: none;
+        }
+        
+        .piece-preview {
+            display: grid;
+            gap: 1px;
+            margin: auto;
+        }
+        
+        .piece-cell {
+            width: 8px;
+            height: 8px;
+            border-radius: 1px;
+        }
+        
+        .scores-panel {
+            margin-top: 20px;
+            padding: 15px;
+            background: rgba(255,255,255,0.1);
+            border-radius: 10px;
+        }
+        
+        .score-item {
+            display: flex;
+            justify-content: space-between;
+            padding: 5px 0;
+        }
+        
+        /* 游戏结束 */
+        #game-over {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0,0,0,0.8);
+            justify-content: center;
+            align-items: center;
+            z-index: 100;
+        }
+        
+        .game-over-content {
+            background: rgba(255,255,255,0.1);
+            padding: 40px;
+            border-radius: 20px;
+            text-align: center;
+        }
+        
+        .winner {
+            font-size: 2em;
+            margin-bottom: 20px;
+        }
+        
+        /* 响应式 */
+        @media (max-width: 768px) {
+            #lobby {
+                margin: 20px;
+                padding: 20px;
+            }
+            
+            .game-container {
+                flex-direction: column;
+                align-items: center;
+            }
+            
+            #pieces-grid {
+                grid-template-columns: repeat(auto-fill, minmax(50px, 1fr));
+            }
+        }
+        
+        /* 加载动画 */
+        .loading {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 2px solid rgba(255,255,255,0.3);
+            border-radius: 50%;
+            border-top-color: #fff;
+            animation: spin 1s ease-in-out infinite;
+        }
+        
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body>
+    <!-- 房间界面 -->
+    <div id="lobby">
+        <h1>🎮 Blokus 角斗士棋</h1>
+        <button class="btn btn-primary" id="create-room">创建房间</button>
+        <button class="btn btn-secondary" id="join-room">加入房间</button>
+        
+        <div id="room-info" style="display:none;">
+            <div class="invite-link">
+                <strong>邀请链接：</strong><br>
+                <span id="invite-url"></span>
+                <button class="btn btn-secondary" style="margin-top:10px;" id="copy-link">复制链接</button>
+            </div>
+            
+            <div class="player-list">
+                <h3>玩家列表</h3>
+                <div id="players"></div>
+            </div>
+            
+            <button class="btn btn-primary" id="start-game" style="display:none;">开始游戏</button>
+            <button class="btn btn-secondary" id="ready-btn">准备</button>
+        </div>
+        
+        <div id="join-form" style="display:none;">
+            <input type="text" id="room-code" placeholder="输入房间代码" 
+                   style="width:100%;padding:15px;font-size:18px;border:none;border-radius:10px;margin-bottom:10px;">
+            <button class="btn btn-primary" id="confirm-join">加入</button>
+        </div>
+    </div>
+    
+    <!-- 游戏界面 -->
+    <div id="game">
+        <div class="game-header">
+            <h2>Blokus 角斗士棋</h2>
+            <div class="current-turn">当前回合: <span id="turn-player">-</span></div>
+        </div>
+        
+        <div class="game-container">
+            <div class="board-container">
+                <div id="board"></div>
+            </div>
+            
+            <div class="pieces-panel">
+                <div class="pieces-header">
+                    <h3>我的棋子</h3>
+                    <span id="my-color">-</span>
+                </div>
+                
+                <div class="piece-controls">
+                    <button id="rotate-left">↺ 旋转</button>
+                    <button id="rotate-right">↻ 旋转</button>
+                    <button id="flip">⇄ 翻转</button>
+                </div>
+                
+                <div id="pieces-grid"></div>
+                
+                <div class="scores-panel">
+                    <h3>得分（剩余格数）</h3>
+                    <div id="scores"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- 游戏结束弹窗 -->
+    <div id="game-over">
+        <div class="game-over-content">
+            <div class="winner" id="winner-text">-</div>
+            <div id="final-scores"></div>
+            <button class="btn btn-primary" style="margin-top:20px;" id="play-again">再来一局</button>
+        </div>
+    </div>
+
+    <script>
+        // Supabase 配置
+        const SUPABASE_URL = 'https://xytrvncwgtzyawuvhpch.supabase.co';
+        const SUPABASE_KEY = 'sb_publishable_rGMV9A7qHD5jlYtvqxuB0Q_UT4fFLQO';
+        const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+        
+        // 游戏常量
+        const BOARD_SIZE = 20;
+        const COLORS = ['blue', 'yellow', 'red', 'green'];
+        const COLOR_NAMES = { blue: '蓝', yellow: '黄', red: '红', green: '绿' };
+        const START_POSITIONS = {
+            blue: { row: 0, col: 0 },
+            yellow: { row: 0, col: 19 },
+            red: { row: 19, col: 19 },
+            green: { row: 19, col: 0 }
+        };
+        
+        // 21种棋子形状（相对坐标）
+        const PIECE_SHAPES = [
+            [[0,0]], // 1格
+            [[0,0],[1,0]], // 2格
+            [[0,0],[1,0],[2,0]], // I3
+            [[0,0],[1,0],[0,1]], // L3
+            [[0,0],[1,0],[2,0],[3,0]], // I4
+            [[0,0],[1,0],[2,0],[0,1]], // L4
+            [[0,0],[1,0],[2,0],[1,1]], // T4
+            [[0,0],[1,0],[0,1],[1,1]], // O4
+            [[0,0],[1,0],[1,1],[2,1]], // S4
+            [[0,0],[1,0],[2,0],[3,0],[4,0]], // I5
+            [[0,0],[1,0],[2,0],[3,0],[0,1]], // L5
+            [[0,0],[1,0],[2,0],[3,0],[1,1]], // Y5
+            [[0,0],[1,0],[2,0],[0,1],[0,2]], // V5
+            [[0,0],[1,0],[2,0],[2,1],[2,2]], // L5-2
+            [[0,0],[1,0],[2,0],[1,1],[2,1]], // P5
+            [[0,0],[1,0],[2,0],[0,1],[2,1]], // U5
+            [[0,0],[1,0],[2,0],[1,1],[1,2]], // T5
+            [[0,0],[1,0],[2,0],[2,1],[3,1]], // W5
+            [[0,0],[1,0],[1,1],[2,1],[2,2]], // S5
+            [[0,0],[1,0],[1,1],[2,1],[1,2]], // F5
+            [[0,0],[1,0],[0,1],[0,2],[1,2]] // Z5
+        ];
+        
+        // 游戏状态
+        let gameState = {
+            roomId: null,
+            playerId: null,
+            playerColor: null,
+            isHost: false,
+            players: [],
+            board: [],
+            currentTurn: 0,
+            pieces: {},
+            selectedPiece: null,
+            rotation: 0,
+            flipped: false,
+            gameStarted: false,
+            usedPieces: {}
+        };
+        
+        // 初始化棋盘
+        function initBoard() {
+            gameState.board = Array(BOARD_SIZE).fill(null).map(() => 
+                Array(BOARD_SIZE).fill(null)
+            );
+        }
+        
+        // 初始化玩家棋子
+        function initPieces() {
+            COLORS.forEach(color => {
+                gameState.pieces[color] = PIECE_SHAPES.map((shape, idx) => ({
+                    id: idx,
+                    shape: shape,
+                    used: false
+                }));
+                gameState.usedPieces[color] = new Set();
+            });
+        }
+        
+        // 生成房间ID
+        function generateRoomId() {
+            return Math.random().toString(36).substring(2, 8).toUpperCase();
+        }
+        
+        // 生成玩家ID
+        function generatePlayerId() {
+            return Math.random().toString(36).substring(2, 10);
+        }
+        
+        // 变换棋子（旋转+翻转）
+        function transformPiece(shape, rotation, flipped) {
+            let transformed = shape.map(([r, c]) => [r, c]);
+            
+            // 旋转
+            for (let i = 0; i < rotation; i++) {
+                transformed = transformed.map(([r, c]) => [c, -r]);
+            }
+            
+            // 翻转
+            if (flipped) {
+                transformed = transformed.map(([r, c]) => [r, -c]);
+            }
+            
+            // 归一化（确保左上角为0,0）
+            const minR = Math.min(...transformed.map(([r]) => r));
+            const minC = Math.min(...transformed.map(([, c]) => c));
+            transformed = transformed.map(([r, c]) => [r - minR, c - minC]);
+            
+            return transformed;
+        }
+        
+        // 检查落子合法性
+        function isValidPlacement(row, col, shape, color, isFirstPiece) {
+            const board = gameState.board;
+            let hasCornerContact = false;
+            let hasEdgeContact = false;
+            
+            for (const [dr, dc] of shape) {
+                const r = row + dr;
+                const c = col + dc;
+                
+                // 边界检查
+                if (r < 0 || r >= BOARD_SIZE || c < 0 || c >= BOARD_SIZE) {
+                    return false;
+                }
+                
+                // 重叠检查
+                if (board[r][c] !== null) {
+                    return false;
+                }
+                
+                // 边接触检查（同色）
+                const neighbors = [
+                    [r-1, c], [r+1, c], [r, c-1], [r, c+1]
+                ];
+                for (const [nr, nc] of neighbors) {
+                    if (nr >= 0 && nr < BOARD_SIZE && nc >= 0 && nc < BOARD_SIZE) {
+                        if (board[nr][nc] === color) {
+                            hasEdgeContact = true;
+                        }
+                    }
+                }
+                
+                // 角接触检查（同色）
+                const corners = [
+                    [r-1, c-1], [r-1, c+1], [r+1, c-1], [r+1, c+1]
+                ];
+                for (const [cr, cc] of corners) {
+                    if (cr >= 0 && cr < BOARD_SIZE && cc >= 0 && cc < BOARD_SIZE) {
+                        if (board[cr][cc] === color) {
+                            hasCornerContact = true;
+                        }
+                    }
+                }
+            }
+            
+            // 第一块必须覆盖起始角
+            if (isFirstPiece) {
+                const startPos = START_POSITIONS[color];
+                let coversStart = false;
+                for (const [dr, dc] of shape) {
+                    if (row + dr === startPos.row && col + dc === startPos.col) {
+                        coversStart = true;
+                        break;
+                    }
+                }
+                if (!coversStart) return false;
+                return true;
+            }
+            
+            // 后续块必须有角接触，不能有边接触
+            return hasCornerContact && !hasEdgeContact;
+        }
+        
+        // 检查玩家是否还能落子
+        function canPlayerMove(color) {
+            const pieces = gameState.pieces[color];
+            const isFirstPiece = !gameState.usedPieces[color] || gameState.usedPieces[color].size === 0;
+            
+            for (const piece of pieces) {
+                if (piece.used) continue;
+                
+                for (let rotation = 0; rotation < 4; rotation++) {
+                    for (let flipped = 0; flipped < 2; flipped++) {
+                        const shape = transformPiece(piece.shape, rotation, flipped === 1);
+                        
+                        for (let row = 0; row < BOARD_SIZE; row++) {
+                            for (let col = 0; col < BOARD_SIZE; col++) {
+                                if (isValidPlacement(row, col, shape, color, isFirstPiece)) {
+                                    return true;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            
+            return false;
+        }
+        
+        // AI 落子
+        function aiMove(color) {
+            const pieces = gameState.pieces[color];
+            const isFirstPiece = !gameState.usedPieces[color] || gameState.usedPieces[color].size === 0;
+            
+            let bestMove = null;
+            let bestScore = -Infinity;
+            
+            for (const piece of pieces) {
+                if (piece.used) continue;
+                
+                for (let rotation = 0; rotation < 4; rotation++) {
+                    for (let flipped = 0; flipped < 2; flipped++) {
+                        const shape = transformPiece(piece.shape, rotation, flipped === 1);
+                        
+                        for (let row = 0; row < BOARD_SIZE; row++) {
+                            for (let col = 0; col < BOARD_SIZE; col++) {
+                                if (isValidPlacement(row, col, shape, color, isFirstPiece)) {
+                                    // 评分：优先大块，优先中心
+                                    const size = shape.length;
+                                    const centerDist = Math.abs(row - 10) + Math.abs(col - 10);
+                                    const score = size * 10 - centerDist;
+                                    
+                                    if (score > bestScore) {
+                                        bestScore = score;
+                                        bestMove = { piece, shape, row, col };
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            
+            if (bestMove) {
+                return bestMove;
+            }
+            
+            return null;
+        }
+        
+        // 渲染棋盘
+        function renderBoard() {
+            const boardEl = document.getElementById('board');
+            boardEl.innerHTML = '';
+            
+            for (let row = 0; row < BOARD_SIZE; row++) {
+                for (let col = 0; col < BOARD_SIZE; col++) {
+                    const cell = document.createElement('div');
+                    cell.className = 'cell';
+                    cell.dataset.row = row;
+                    cell.dataset.col = col;
+                    
+                    const color = gameState.board[row][col];
+                    if (color) {
+                        cell.classList.add(color);
+                    }
+                    
+                    cell.addEventListener('click', () => handleCellClick(row, col));
+                    cell.addEventListener('mouseenter', () => showPreview(row, col));
+                    cell.addEventListener('mouseleave', clearPreview);
+                    
+                    boardEl.appendChild(cell);
+                }
+            }
+        }
+        
+        // 显示预览
+        function showPreview(row, col) {
+            if (!gameState.selectedPiece) return;
+            if (COLORS[gameState.currentTurn] !== gameState.playerColor) return;
+            
+            const shape = transformPiece(
+                gameState.selectedPiece.shape,
+                gameState.rotation,
+                gameState.flipped
+            );
+            
+            const isFirstPiece = gameState.usedPieces[gameState.playerColor].size === 0;
+            const valid = isValidPlacement(row, col, shape, gameState.playerColor, isFirstPiece);
+            
+            const cells = document.querySelectorAll('.cell');
+            for (const [dr, dc] of shape) {
+                const r = row + dr;
+                const c = col + dc;
+                if (r >= 0 && r < BOARD_SIZE && c >= 0 && c < BOARD_SIZE) {
+                    const idx = r * BOARD_SIZE + c;
+                    cells[idx].classList.add('preview');
+                    if (!valid) cells[idx].classList.add('invalid');
+                    if (valid) cells[idx].style.background = gameState.playerColor;
+                }
+            }
+        }
+        
+        // 清除预览
+        function clearPreview() {
+            const cells = document.querySelectorAll('.cell');
+            cells.forEach(cell => {
+                cell.classList.remove('preview', 'invalid');
+                if (!gameState.board[cell.dataset.row][cell.dataset.col]) {
+                    cell.style.background = '';
+                }
+            });
+        }
+        
+        // 渲染棋子列表
+        function renderPieces() {
+            const grid = document.getElementById('pieces-grid');
+            grid.innerHTML = '';
+            
+            const color = gameState.playerColor;
+            if (!color) return;
+            
+            const pieces = gameState.pieces[color];
+            
+            pieces.forEach((piece, idx) => {
+                const item = document.createElement('div');
+                item.className = 'piece-item';
+                if (piece.used) item.classList.add('used');
+                if (gameState.selectedPiece && gameState.selectedPiece.id === idx) {
+                    item.classList.add('selected');
+                }
+                
+                const preview = document.createElement('div');
+                preview.className = 'piece-preview';
+                
+                const shape = transformPiece(piece.shape, 0, false);
+                const maxR = Math.max(...shape.map(([r]) => r)) + 1;
+                const maxC = Math.max(...shape.map(([, c]) => c)) + 1;
+                preview.style.gridTemplateColumns = `repeat(${maxC}, 1fr)`;
+                
+                for (let r = 0; r < maxR; r++) {
+                    for (let c = 0; c < maxC; c++) {
+                        const cell = document.createElement('div');
+                        cell.className = 'piece-cell';
+                        if (shape.some(([sr, sc]) => sr === r && sc === c)) {
+                            cell.style.background = color;
+                        } else {
+                            cell.style.background = 'transparent';
+                        }
+                        preview.appendChild(cell);
+                    }
+                }
+                
+                item.appendChild(preview);
+                item.addEventListener('click', () => {
+                    if (!piece.used) {
+                        gameState.selectedPiece = piece;
+                        gameState.rotation = 0;
+                        gameState.flipped = false;
+                        renderPieces();
+                    }
+                });
+                
+                grid.appendChild(item);
+            });
+        }
+        
+        // 渲染得分
+        function renderScores() {
+            const scoresEl = document.getElementById('scores');
+            scoresEl.innerHTML = '';
+            
+            COLORS.forEach(color => {
+                const usedCount = gameState.usedPieces[color].size;
+                let remaining = 0;
+                gameState.pieces[color].forEach((piece, idx) => {
+                    if (!gameState.usedPieces[color].has(idx)) {
+                        remaining += piece.shape.length;
+                    }
+                });
+                
+                const item = document.createElement('div');
+                item.className = 'score-item';
+                item.innerHTML = `
+                    <span>
+                        <span class="player-color" style="display:inline-block;background:${color}"></span>
+                        ${COLOR_NAMES[color]}
+                    </span>
+                    <span>${remaining} 格</span>
+                `;
+                scoresEl.appendChild(item);
+            });
+        }
+        
+        // 处理棋盘点击
+        async function handleCellClick(row, col) {
+            if (!gameState.selectedPiece) return;
+            if (COLORS[gameState.currentTurn] !== gameState.playerColor) return;
+            
+            const shape = transformPiece(
+                gameState.selectedPiece.shape,
+                gameState.rotation,
+                gameState.flipped
+            );
+            
+            const isFirstPiece = gameState.usedPieces[gameState.playerColor].size === 0;
+            
+            if (!isValidPlacement(row, col, shape, gameState.playerColor, isFirstPiece)) {
+                return;
+            }
+            
+            // 放置棋子
+            for (const [dr, dc] of shape) {
+                gameState.board[row + dr][col + dc] = gameState.playerColor;
+            }
+            
+            gameState.usedPieces[gameState.playerColor].add(gameState.selectedPiece.id);
+            gameState.pieces[gameState.playerColor][gameState.selectedPiece.id].used = true;
+            gameState.selectedPiece = null;
+            
+            // 同步到 Supabase
+            await syncGameState();
+            
+            // 下一个回合
+            await nextTurn();
+        }
+        
+        // 下一个回合
+        async function nextTurn() {
+            // 检查游戏是否结束
+            let allCannotMove = true;
+            for (let i = 0; i < 4; i++) {
+                if (canPlayerMove(COLORS[i])) {
+                    allCannotMove = false;
+                    break;
+                }
+            }
+            
+            if (allCannotMove) {
+                endGame();
+                return;
+            }
+            
+            // 找下一个能动的玩家
+            let attempts = 0;
+            do {
+                gameState.currentTurn = (gameState.currentTurn + 1) % 4;
+                attempts++;
+                if (attempts > 4) break;
+            } while (!canPlayerMove(COLORS[gameState.currentTurn]));
+            
+            renderBoard();
+            renderPieces();
+            renderScores();
+            updateTurnDisplay();
+            
+            await syncGameState();
+            
+            // AI 回合
+            const currentColor = COLORS[gameState.currentTurn];
+            const currentPlayer = gameState.players.find(p => p.color === currentColor);
+            if (currentPlayer && currentPlayer.isAI) {
+                setTimeout(() => executeAIMove(currentColor), 500);
+            }
+        }
+        
+        // 执行 AI 移动
+        async function executeAIMove(color) {
+            const move = aiMove(color);
+            
+            if (move) {
+                // 放置棋子
+                for (const [dr, dc] of move.shape) {
+                    gameState.board[move.row + dr][move.col + dc] = color;
+                }
+                
+                gameState.usedPieces[color].add(move.piece.id);
+                gameState.pieces[color][move.piece.id].used = true;
+                
+                await syncGameState();
+                await nextTurn();
+            }
+        }
+        
+        // 更新回合显示
+        function updateTurnDisplay() {
+            const color = COLORS[gameState.currentTurn];
+            document.getElementById('turn-player').innerHTML = 
+                `<span style="color:${color}">${COLOR_NAMES[color]}</span>`;
+        }
+        
+        // 结束游戏
+        function endGame() {
+            gameState.gameStarted = false;
+            
+            // 计算得分
+            const scores = {};
+            COLORS.forEach(color => {
+                let remaining = 0;
+                gameState.pieces[color].forEach((piece, idx) => {
+                    if (!gameState.usedPieces[color].has(idx)) {
+                        remaining += piece.shape.length;
+                    }
+                });
+                scores[color] = remaining;
+            });
+            
+            // 找赢家（剩余最少）
+            const winner = COLORS.reduce((a, b) => scores[a] < scores[b] ? a : b);
+            
+            // 显示结果
+            document.getElementById('winner-text').innerHTML = 
+                `🏆 <span style="color:${winner}">${COLOR_NAMES[winner]}</span> 获胜！`;
+            
+            const finalScores = document.getElementById('final-scores');
+            finalScores.innerHTML = '<h4>最终得分</h4>';
+            COLORS.forEach(color => {
+                finalScores.innerHTML += `
+                    <div style="margin:5px 0">
+                        <span style="color:${color}">${COLOR_NAMES[color]}</span>: 
+                        ${scores[color]} 格
+                    </div>
+                `;
+            });
+            
+            document.getElementById('game-over').style.display = 'flex';
+        }
+        
+        // 同步游戏状态到 Supabase
+        async function syncGameState() {
+            if (!gameState.roomId) return;
+            
+            await supabase
+                .from('blokus_games')
+                .upsert({
+                    room_id: gameState.roomId,
+                    board: gameState.board,
+                    current_turn: gameState.currentTurn,
+                    used_pieces: Object.fromEntries(
+                        COLORS.map(c => [c, Array.from(gameState.usedPieces[c])])
+                    ),
+                    updated_at: new Date().toISOString()
+                });
+        }
+        
+        // 加载游戏状态
+        async function loadGameState() {
+            if (!gameState.roomId) return;
+            
+            const { data } = await supabase
+                .from('blokus_games')
+                .select('*')
+                .eq('room_id', gameState.roomId)
+                .single();
+            
+            if (data) {
+                gameState.board = data.board;
+                gameState.currentTurn = data.current_turn;
+                COLORS.forEach(c => {
+                    gameState.usedPieces[c] = new Set(data.used_pieces[c] || []);
+                    gameState.pieces[c].forEach((piece, idx) => {
+                        piece.used = gameState.usedPieces[c].has(idx);
+                    });
+                });
+                
+                renderBoard();
+                renderPieces();
+                renderScores();
+                updateTurnDisplay();
+            }
+        }
+        
+        // 渲染玩家列表
+        function renderPlayerList() {
+            const playersEl = document.getElementById('players');
+            playersEl.innerHTML = '';
+            
+            COLORS.forEach((color, idx) => {
+                const player = gameState.players.find(p => p.color === color);
+                const item = document.createElement('div');
+                item.className = 'player-item';
+                
+                if (player) {
+                    item.innerHTML = `
+                        <span>
+                            <span class="player-color" style="background:${color}"></span>
+                            ${player.name || (player.isAI ? 'AI' : '玩家')}
+                        </span>
+                        <span class="player-badge ${player.isAI ? 'ai' : ''}">${player.isAI ? 'AI' : '真人'}</span>
+                    `;
+                } else {
+                    item.innerHTML = `
+                        <span>
+                            <span class="player-color" style="background:${color};opacity:0.3"></span>
+                            <span style="opacity:0.5">等待加入...</span>
+                        </span>
+                    `;
+                }
+                
+                playersEl.appendChild(item);
+            });
+        }
+        
+        // 创建房间
+        async function createRoom() {
+            gameState.roomId = generateRoomId();
+            gameState.playerId = generatePlayerId();
+            gameState.isHost = true;
+            gameState.playerColor = 'blue';
+            
+            gameState.players = [{
+                id: gameState.playerId,
+                color: 'blue',
+                name: '房主',
+                isAI: false,
+                ready: false
+            }];
+            
+            // 创建数据库记录
+            await supabase.from('blokus_rooms').insert({
+                room_id: gameState.roomId,
+                host_id: gameState.playerId,
+                players: gameState.players,
+                status: 'waiting',
+                created_at: new Date().toISOString()
+            });
+            
+            // 创建游戏状态记录
+            initBoard();
+            initPieces();
+            
+            await supabase.from('blokus_games').insert({
+                room_id: gameState.roomId,
+                board: gameState.board,
+                current_turn: 0,
+                used_pieces: Object.fromEntries(COLORS.map(c => [c, []])),
+                updated_at: new Date().toISOString()
+            });
+            
+            // 显示房间信息
+            const inviteUrl = `${window.location.origin}${window.location.pathname}?room=${gameState.roomId}`;
+            document.getElementById('invite-url').textContent = inviteUrl;
+            document.getElementById('room-info').style.display = 'block';
+            document.getElementById('join-form').style.display = 'none';
+            
+            renderPlayerList();
+            
+            // 订阅房间更新
+            subscribeToRoom();
+        }
+        
+        // 加入房间
+        async function joinRoom(roomId) {
+            gameState.roomId = roomId;
+            gameState.playerId = generatePlayerId();
+            
+            // 获取房间信息
+            const { data: room } = await supabase
+                .from('blokus_rooms')
+                .select('*')
+                .eq('room_id', roomId)
+                .single();
+            
+            if (!room) {
+                alert('房间不存在');
+                return;
+            }
+            
+            if (room.status !== 'waiting') {
+                alert('游戏已开始');
+                return;
+            }
+            
+            // 分配颜色
+            const usedColors = room.players.map(p => p.color);
+            const availableColors = COLORS.filter(c => !usedColors.includes(c));
+            
+            if (availableColors.length === 0) {
+                alert('房间已满');
+                return;
+            }
+            
+            gameState.playerColor = availableColors[0];
+            
+            // 添加玩家
+            gameState.players = [...room.players, {
+                id: gameState.playerId,
+                color: gameState.playerColor,
+                name: `玩家${room.players.length + 1}`,
+                isAI: false,
+                ready: false
+            }];
+            
+            // 更新房间
+            await supabase
+                .from('blokus_rooms')
+                .update({ players: gameState.players })
+                .eq('room_id', roomId);
+            
+            // 显示房间信息
+            const inviteUrl = `${window.location.origin}${window.location.pathname}?room=${gameState.roomId}`;
+            document.getElementById('invite-url').textContent = inviteUrl;
+            document.getElementById('room-info').style.display = 'block';
+            document.getElementById('join-form').style.display = 'none';
+            
+            renderPlayerList();
+            
+            // 订阅房间更新
+            subscribeToRoom();
+        }
+        
+        // 订阅房间更新
+        function subscribeToRoom() {
+            supabase
+                .channel(`room:${gameState.roomId}`)
+                .on('postgres_changes', {
+                    event: 'UPDATE',
+                    schema: 'public',
+                    table: 'blokus_rooms',
+                    filter: `room_id=eq.${gameState.roomId}`
+                }, payload => {
+                    gameState.players = payload.new.players;
+                    renderPlayerList();
+                    
+                    if (payload.new.status === 'playing') {
+                        startGame();
+                    }
+                })
+                .on('postgres_changes', {
+                    event: 'UPDATE',
+                    schema: 'public',
+                    table: 'blokus_games',
+                    filter: `room_id=eq.${gameState.roomId}`
+                }, payload => {
+                    if (gameState.gameStarted) {
+                        gameState.board = payload.new.board;
+                        gameState.currentTurn = payload.new.current_turn;
+                        COLORS.forEach(c => {
+                            gameState.usedPieces[c] = new Set(payload.new.used_pieces[c] || []);
+                            gameState.pieces[c].forEach((piece, idx) => {
+                                piece.used = gameState.usedPieces[c].has(idx);
+                            });
+                        });
+                        
+                        renderBoard();
+                        renderPieces();
+                        renderScores();
+                        updateTurnDisplay();
+                    }
+                })
+                .subscribe();
+        }
+        
+        // 准备
+        async function ready() {
+            const player = gameState.players.find(p => p.id === gameState.playerId);
+            if (player) {
+                player.ready = true;
+                
+                await supabase
+                    .from('blokus_rooms')
+                    .update({ players: gameState.players })
+                    .eq('room_id', gameState.roomId);
+                
+                document.getElementById('ready-btn').textContent = '已准备 ✓';
+                document.getElementById('ready-btn').disabled = true;
+                
+                // 检查是否所有人都准备了
+                const allReady = gameState.players.every(p => p.ready || p.isAI);
+                if (allReady && gameState.isHost) {
+                    document.getElementById('start-game').style.display = 'block';
+                }
+            }
+        }
+        
+        // 开始游戏
+        async function startGame() {
+            // 补充 AI 玩家
+            const usedColors = gameState.players.map(p => p.color);
+            const availableColors = COLORS.filter(c => !usedColors.includes(c));
+            
+            for (const color of availableColors) {
+                gameState.players.push({
+                    id: `ai-${color}`,
+                    color: color,
+                    name: `AI`,
+                    isAI: true,
+                    ready: true
+                });
+            }
+            
+            // 更新状态
+            gameState.gameStarted = true;
+            
+            // 更新房间状态
+            await supabase
+                .from('blokus_rooms')
+                .update({ 
+                    players: gameState.players,
+                    status: 'playing'
+                })
+                .eq('room_id', gameState.roomId);
+            
+            // 初始化游戏
+            initBoard();
+            initPieces();
+            gameState.currentTurn = 0;
+            
+            // 切换界面
+            document.getElementById('lobby').style.display = 'none';
+            document.getElementById('game').style.display = 'block';
+            document.getElementById('my-color').innerHTML = 
+                `我是 <span style="color:${gameState.playerColor}">${COLOR_NAMES[gameState.playerColor]}</span>`;
+            
+            renderBoard();
+            renderPieces();
+            renderScores();
+            updateTurnDisplay();
+            
+            await syncGameState();
+            
+            // 如果第一个是 AI，执行 AI 移动
+            if (gameState.players[0].isAI) {
+                setTimeout(() => executeAIMove(COLORS[0]), 500);
+            }
+        }
+        
+        // 初始化事件监听
+        function initEventListeners() {
+            document.getElementById('create-room').addEventListener('click', createRoom);
+            
+            document.getElementById('join-room').addEventListener('click', () => {
+                document.getElementById('join-form').style.display = 'block';
+            });
+            
+            document.getElementById('confirm-join').addEventListener('click', () => {
+                const roomId = document.getElementById('room-code').value.trim().toUpperCase();
+                if (roomId) {
+                    joinRoom(roomId);
+                }
+            });
+            
+            document.getElementById('copy-link').addEventListener('click', () => {
+                const url = document.getElementById('invite-url').textContent;
+                navigator.clipboard.writeText(url);
+                alert('链接已复制');
+            });
+            
+            document.getElementById('ready-btn').addEventListener('click', ready);
+            
+            document.getElementById('start-game').addEventListener('click', startGame);
+            
+            document.getElementById('rotate-left').addEventListener('click', () => {
+                gameState.rotation = (gameState.rotation + 3) % 4;
+                renderPieces();
+            });
+            
+            document.getElementById('rotate-right').addEventListener('click', () => {
+                gameState.rotation = (gameState.rotation + 1) % 4;
+                renderPieces();
+            });
+            
+            document.getElementById('flip').addEventListener('click', () => {
+                gameState.flipped = !gameState.flipped;
+                renderPieces();
+            });
+            
+            document.getElementById('play-again').addEventListener('click', () => {
+                location.reload();
+            });
+        }
+        
+        // 检查 URL 参数
+        function checkUrlParams() {
+            const params = new URLSearchParams(window.location.search);
+            const roomId = params.get('room');
+            if (roomId) {
+                joinRoom(roomId);
+            }
+        }
+        
+        // 创建数据库表（如果不存在）
+        async function createTables() {
+            // Supabase 会自动创建表，这里只是占位
+            // 实际需要在 Supabase 控制台创建表
+        }
+        
+        // 初始化
+        async function init() {
+            initEventListeners();
+            checkUrlParams();
+            
+            // 提示用户创建表
+            console.log(`
+请在 Supabase 控制台创建以下表：
+
+1. blokus_rooms 表：
+CREATE TABLE blokus_rooms (
+    room_id TEXT PRIMARY KEY,
+    host_id TEXT,
+    players JSONB,
+    status TEXT,
+    created_at TIMESTAMP
+);
+
+2. blokus_games 表：
+CREATE TABLE blokus_games (
+    room_id TEXT PRIMARY KEY,
+    board JSONB,
+    current_turn INTEGER,
+    used_pieces JSONB,
+    updated_at TIMESTAMP
+);
+
+3. 启用 Realtime：
+ALTER PUBLICATION supabase_realtime ADD TABLE blokus_rooms;
+ALTER PUBLICATION supabase_realtime ADD TABLE blokus_games;
+            `);
+        }
+        
+        init();
+    </script>
+</body>
+</html>
