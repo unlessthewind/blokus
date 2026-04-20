@@ -383,7 +383,7 @@
         // Supabase 配置
         const SUPABASE_URL = 'https://xytrvncwgtzyawuvhpch.supabase.co';
         const SUPABASE_KEY = 'sb_publishable_rGMV9A7qHD5jlYtvqxuB0Q_UT4fFLQO';
-        const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+        const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
         
         // 游戏常量
         const BOARD_SIZE = 20;
@@ -901,7 +901,7 @@
         async function syncGameState() {
             if (!gameState.roomId) return;
             
-            await supabase
+            await supabaseClient
                 .from('blokus_games')
                 .upsert({
                     room_id: gameState.roomId,
@@ -918,7 +918,7 @@
         async function loadGameState() {
             if (!gameState.roomId) return;
             
-            const { data } = await supabase
+            const { data } = await supabaseClient
                 .from('blokus_games')
                 .select('*')
                 .eq('room_id', gameState.roomId)
@@ -988,7 +988,7 @@
             }];
             
             // 创建数据库记录
-            await supabase.from('blokus_rooms').insert({
+            await supabaseClient.from('blokus_rooms').insert({
                 room_id: gameState.roomId,
                 host_id: gameState.playerId,
                 players: gameState.players,
@@ -1000,7 +1000,7 @@
             initBoard();
             initPieces();
             
-            await supabase.from('blokus_games').insert({
+            await supabaseClient.from('blokus_games').insert({
                 room_id: gameState.roomId,
                 board: gameState.board,
                 current_turn: 0,
@@ -1026,7 +1026,7 @@
             gameState.playerId = generatePlayerId();
             
             // 获取房间信息
-            const { data: room } = await supabase
+            const { data: room } = await supabaseClient
                 .from('blokus_rooms')
                 .select('*')
                 .eq('room_id', roomId)
@@ -1063,7 +1063,7 @@
             }];
             
             // 更新房间
-            await supabase
+            await supabaseClient
                 .from('blokus_rooms')
                 .update({ players: gameState.players })
                 .eq('room_id', roomId);
@@ -1082,7 +1082,7 @@
         
         // 订阅房间更新
         function subscribeToRoom() {
-            supabase
+            supabaseClient
                 .channel(`room:${gameState.roomId}`)
                 .on('postgres_changes', {
                     event: 'UPDATE',
@@ -1128,7 +1128,7 @@
             if (player) {
                 player.ready = true;
                 
-                await supabase
+                await supabaseClient
                     .from('blokus_rooms')
                     .update({ players: gameState.players })
                     .eq('room_id', gameState.roomId);
@@ -1164,7 +1164,7 @@
             gameState.gameStarted = true;
             
             // 更新房间状态
-            await supabase
+            await supabaseClient
                 .from('blokus_rooms')
                 .update({ 
                     players: gameState.players,
